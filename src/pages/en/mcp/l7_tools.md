@@ -385,6 +385,19 @@ The `full` format includes all compact fields plus:
 | `req_size` | int | Request body size in bytes |
 | `resp_size` | int | Response body size in bytes |
 | `worker` | string | Worker pod that captured the call |
+| `capture_integrity` | object | HTTP only. Per-side capture completeness (`request` / `response`). Omitted when unknown, e.g. for entries captured before this field existed |
+
+### `capture_integrity` Object
+
+Each of `request` and `response` contains:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `state` | int | `1` = complete, `2` = incomplete, `3` = framing lost. `0` or absent = unknown |
+| `reason` | string | Why the side is incomplete (e.g. `capture_gap`, `decode_error`, `truncated_stream`) |
+| `missing_bytes` | uint64 | Number of bytes not captured, when known |
+
+When a side is incomplete, its headers and body reflect only what was actually captured — Kubeshark does not reconstruct missing data.
 
 ### Endpoint Object
 

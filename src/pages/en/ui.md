@@ -35,6 +35,10 @@ Hovering over UI elements with a green plus sign indicates they are queryable â€
 
 The stream will be empty if [traffic indexing is disabled](/en/on_off_switch).
 
+### Incomplete HTTP capture
+
+When part of an HTTP request or response was not captured, the detail panel shows an incomplete-capture warning for that side, including the number of missing bytes when known. It also indicates whether the body was omitted entirely or a partial body was retained, and the entry's summary is marked with error styling. Entries captured before this information was recorded show no warning.
+
 ### Dropped live traffic
 
 At high dissection throughput the Hub drops entries the dashboard cannot keep up with, and the live view becomes a partial sample of what was captured. When that happens the traffic stats footer shows a warning chip reading `{N}/s Â· {X}% not shown`, with a per-second breakdown in its tooltip. It is visible only while entries are actually being dropped.
