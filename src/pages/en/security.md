@@ -34,7 +34,11 @@ Customers requesting access to **Kubeshark**'s codebase are added to the **Kubes
 
 ## Sensitive Data Redaction
 
-Sensitive Data can be redacted at the source, making it unavailable to Viewers.
+Sensitive Data can be redacted at the source. When enabled, the Worker replaces credentials, tokens and payment card numbers in dissected traffic with `[REDACTED]` before anything is stored or leaves the node, so they are unavailable to Viewers, MCP clients and scripts.
+
+Redaction covers dissected records. Packet data (connection and flow PCAPs, raw capture files and the PCAP files in snapshots) is stored as captured and is governed by its own settings.
+
+> Learn more about Sensitive Data Redaction [here](/en/redaction).
 
 ## Traffic Segmentation
 

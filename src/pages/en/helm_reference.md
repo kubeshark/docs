@@ -30,6 +30,16 @@ Complete reference for Kubeshark Helm configuration values.
 | `tap.capture.raw.storageSize` | FIFO buffer size per node | `1Gi` |
 | `tap.capture.dbMaxSize` | Max indexing database size | `500Mi` |
 
+### Sensitive Data Redaction
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `tap.redaction.realtime.enabled` | Redact sensitive values in real-time indexing before the Worker stores or streams them | `false` |
+| `tap.redaction.snapshot.enabled` | Redact sensitive values when snapshots are dissected (delayed indexing) | `false` |
+| `tap.redaction.maxScanSize` | Bytes examined per entry; larger bodies are replaced with `[REDACTED]` | `2Mi` |
+
+See [Sensitive Data Redaction](/en/redaction).
+
 ### Dashboard
 
 | Parameter | Description | Default |
