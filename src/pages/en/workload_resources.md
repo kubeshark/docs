@@ -243,6 +243,8 @@ tap:
 
 If containers exceed memory limits, they are OOMKilled. If storage exceeds limits, pods are evicted.
 
+The Worker (sniffer) and its dissector set the Go soft memory limit to 80% of the container's memory limit (cgroup v2 `memory.max`), so garbage collection works harder as memory use nears the limit. If `GOMEMLIMIT` is set explicitly, it takes precedence.
+
 **To prevent this:**
 
 1. Increase resource limits
