@@ -26,14 +26,14 @@ Use [Workload Resources](/en/workload_resources#recommended-sizing-by-cluster-si
 
 ## Worker Memory
 
-A Worker's memory depends more on how many connections it tracks than on how many bytes it captures. Clients that open a new connection for every request, at hundreds of connections per second on a node, cost far more Worker CPU and memory than the same traffic over long-lived connections.
+Worker cost grows with the number of connections as well as with the bytes captured. Every new connection gets its own TCP stream state, and with the default dissectors its own connection record and PCAP in the capture database. Clients that open a new connection for every request multiply that per-connection work.
 
-The sniffer keeps its Go heap below 80% of its container memory limit, so its memory limit must stay set. See [Sniffer Memory Limit](/en/workload_resources#sniffer-memory-limit) for how the limit is derived and how small it can be.
+The sniffer sets a soft Go memory limit at 80% of its container memory limit, so its memory limit must stay set. See [Sniffer Memory Limit](/en/workload_resources#sniffer-memory-limit) for how the limit is derived and how small it can be.
 
 If Workers run close to their memory limit:
 
 - Look for workloads with high connection churn and exclude them with [Capture Filters](/en/pod_targeting) if their traffic is not needed.
-- Watch `kubeshark_live_tcp_streams` and the process memory metrics on the Worker [metrics port](/en/metrics) together; memory that grows with the number of live streams points to churn rather than volume.
+- Watch `kubeshark_live_tcp_streams` and the process memory metrics on the Worker [metrics port](/en/metrics) together; memory that rises with the number of live streams points to connection count rather than traffic volume.
 - Raise `tap.resources.sniffer.limits.memory` if the traffic is needed.
 
 ## Raw Capture vs Real-Time Indexing
