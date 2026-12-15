@@ -164,6 +164,12 @@ The capture database holds raw capture on the node. These metrics explain its si
 | kubeshark_capture_db_last_prune_compact_error    | Gauge | 1 if a compaction failed during the most recent prune tick, so deletion was recorded but the space was not reclaimed |
 | kubeshark_items_stored_in_realtime_db_total      | Counter | Base entries written since the process started. Not a count of what the DB currently holds — the prune deletes, and the counter does not persist across restarts |
 
+### Redaction metrics (worker)
+
+| Name                              | Type    | Description                                   |
+|-----------------------------------|---------|-----------------------------------------------|
+| kubeshark_redaction_entries_total | Counter | Entries processed by sensitive data redaction, labelled by `outcome` (see [Monitoring redaction](/en/redaction#monitoring)) |
+
 ### Streaming metrics
 
 The worker and the Hub both expose a `kubeshark_rpc_*` family describing the streams that carry
