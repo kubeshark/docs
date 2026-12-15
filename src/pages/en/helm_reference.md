@@ -36,7 +36,7 @@ Complete reference for Kubeshark Helm configuration values.
 |-----------|-------------|---------|
 | `tap.redaction.realtime.enabled` | Redact entries produced by real-time indexing before the Worker stores or streams them | `false` |
 | `tap.redaction.snapshot.enabled` | Redact entries produced by delayed indexing of a snapshot | `false` |
-| `tap.redaction.maxScanSize` | Bytes examined per entry. A text, JSON or form body that does not fit in the remaining budget is replaced as a whole with `[REDACTED]` | `2Mi` |
+| `tap.redaction.maxScanSize` | Bytes examined per entry. A body that does not fit in the remaining budget is replaced with `[REDACTED]`, unless its content type is binary | `2Mi` |
 
 See [Sensitive Data Redaction](/en/redaction).
 

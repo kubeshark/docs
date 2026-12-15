@@ -28,7 +28,7 @@ tap:
 |---------|---------|-------------|
 | `tap.redaction.realtime.enabled` | `false` | Redact entries produced by [real-time indexing](/en/v2/l7_api_dissection) before the Worker stores or streams them |
 | `tap.redaction.snapshot.enabled` | `false` | Redact entries produced by [delayed indexing](/en/v2/l7_api_dissection#delayed-indexing) of a snapshot |
-| `tap.redaction.maxScanSize` | `2Mi` | Bytes examined per entry. A text, JSON or form body that does not fit in the remaining budget is replaced as a whole with `[REDACTED]` |
+| `tap.redaction.maxScanSize` | `2Mi` | Bytes examined per entry. See [Bodies and the Scan Budget](#bodies-and-the-scan-budget) |
 
 The two switches are independent:
 
@@ -39,7 +39,7 @@ The two switches are independent:
 | off | on | Live traffic is not redacted; snapshot dissection results are |
 | on | on | Both are redacted |
 
-Redaction is configured through Helm only. There is no dashboard toggle and no runtime API, so the setting is recorded in the release history and cannot be switched off by a dashboard user. Changing it is a `helm upgrade`: a change to the real-time settings restarts the Workers, and a change to the snapshot settings restarts the Hub, which passes them to every snapshot dissection job it starts. Entries captured before redaction was enabled stay as they were stored.
+Redaction is configured through Helm only. There is no dashboard toggle and no runtime API, so the setting is recorded in the release history and cannot be switched off by a dashboard user. Changing it is a `helm upgrade`: a change to the real-time settings restarts the Workers, and a change to the snapshot settings restarts the Hub, which passes them to every snapshot dissection job it starts.
 
 When either switch is on, the install notes printed by Helm state which parts are redacted and warn about packet data, which is not (see [What Is Not Redacted](#what-is-not-redacted)).
 
@@ -66,7 +66,7 @@ Keys are matched in:
 
 **Every cookie value is redacted**, whatever the cookie's name. The raw `Cookie` and `Set-Cookie` headers are on the key list and are replaced whole. In the parsed cookie list, cookie names are kept, and paths and domains are scanned like URLs and other text.
 
-The password in a URL's user information (`https://user:password@host/`) is always replaced with `[REDACTED]`.
+The password in a URL's user information (`https://user:password@host/`) is always replaced with `[REDACTED]` in the request URL and in the `Location`, `Referer` and `Content-Location` headers. URLs elsewhere, such as in bodies or query values, are scanned only by the card number and JWT detectors.
 
 ### Card Numbers and JWTs
 
@@ -82,7 +82,7 @@ Two detectors scan the remaining text: header values, URLs and paths, query and 
 | HTTP/1.x, HTTP/2, gRPC, GraphQL | Headers, cookies, URL, query and fragment parameters, form fields, and text and JSON bodies as described above. gRPC metadata is redacted like HTTP headers |
 | WebSocket | Text frames, scanned as JSON or text. Fragmented and compressed text frames are replaced with `[REDACTED]` |
 | LDAP | Bind request passwords |
-| Kafka | SASL authentication data |
+| Kafka | SASL authentication data. The raw message bytes otherwise kept with Kafka entries are removed |
 | Redis | Arguments of `AUTH`, and of `HELLO` when it carries credentials |
 | AMQP | The `Connection.Start-Ok` response, which carries credentials |
 
@@ -92,7 +92,7 @@ On every protocol, the error message attached to an entry that failed to parse i
 
 Headers, URLs and cookies are always scanned.
 
-Bodies are scanned only while they fit in the per-entry budget, `tap.redaction.maxScanSize` (`2Mi` by default), and multipart form parts count against it like bodies. A text, JSON or form body that does not fit is replaced entirely with `[REDACTED]`, and the rest of the entry is kept.
+Bodies are scanned only while they fit in the per-entry budget, `tap.redaction.maxScanSize` (`2Mi` by default), and multipart form parts count against it like bodies. A body that does not fit is replaced entirely with `[REDACTED]`, unless its content type is one of the binary types below, and the rest of the entry is kept.
 
 Some bodies are replaced entirely because they cannot be scanned safely:
 
@@ -100,7 +100,7 @@ Some bodies are replaced entirely because they cannot be scanned safely:
 - response bodies compressed with anything other than gzip or deflate, such as `br` or `zstd` (gzip and deflate responses are decompressed during dissection and scanned)
 - JSON bodies that are malformed or truncated
 
-Binary bodies are stored unchanged, whatever their size: images, audio, video, fonts, `application/octet-stream`, gRPC and protobuf messages, archives and PDF documents, and bodies without a text content type whose content is not plain text.
+Bodies with a binary content type are stored unchanged, whatever their size: images, audio, video, fonts, `application/octet-stream`, gRPC and protobuf messages, archives and PDF documents. A body without a recognised content type is checked against the budget like a text body; if it fits and its content is not plain text, it is stored unchanged.
 
 ### Failure Handling
 
