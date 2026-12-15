@@ -208,6 +208,17 @@ The rule set counts 19 keys because `api_key` and `apikey` are the same key afte
 
 ## Display-Time Redaction with Scripts
 
-Kubeshark also offers a redaction script, the `Redact Sensitive Data` [agent template](/en/agents_run#activating-agents-using-agent-templates). The script hides values in the traffic sent from the Workers to the dashboard, and only while it runs. It does not change what the Workers store, so the original values remain in the capture database, in snapshots and in MCP results.
+Kubeshark also ships a `Redact Sensitive Data` script template. The script replaces the values of a longer list of headers and JSON keys with `[redacted]` in the traffic sent from the Workers to the dashboard, and only while it runs. It does not change what the Workers store, so the original values remain in the capture database, in snapshots and in MCP results. It also writes each masked field to the script console, with the first and last two characters of the original value.
 
-Use the Helm settings above when sensitive values must not be stored. The script remains useful to hide additional fields from viewers, since it can be customized and its key list can be extended.
+Scripting is off by default. To run the template at every start, enable [scripting](/en/helm_reference#scripting) and activate it by name:
+
+```yaml
+scripting:
+  enabled: true
+  active:
+    - Redact Sensitive Data
+```
+
+With scripting enabled, the template can also be started from the dashboard's scripting examples.
+
+Use the Helm settings above when sensitive values must not be stored. The script is useful on top of them to hide additional fields from viewers, since it can be customized and its key list can be extended.
