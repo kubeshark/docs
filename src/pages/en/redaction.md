@@ -205,20 +205,3 @@ The rule set counts 19 keys because `api_key` and `apikey` are the same key afte
 | A filter on a secret value matches nothing | Expected: the stored value is `[REDACTED]` |
 | Scripts or hooks see `[REDACTED]` | Expected: scripts and hooks receive the redacted entry |
 | Snapshot dissection fails right after enabling `snapshot` redaction | The dissection job runs the Worker image. A Worker image that does not support redaction, pinned with `tap.docker.overrideTag.worker` or `tap.docker.overrideImage.worker`, rejects the redaction flags. Use a matching Worker image or turn the switch off |
-
-## Display-Time Redaction with Scripts
-
-Kubeshark also ships a `Redact Sensitive Data` script template. The script replaces the values of a longer list of headers and JSON keys with `[redacted]` in the traffic sent from the Workers to the dashboard, and only while it runs. It does not change what the Workers store, so the original values remain in the capture database, in snapshots and in MCP results. It also writes each masked field to the script console, with the first and last two characters of the original value.
-
-Scripting is off by default. To run the template at every start, enable [scripting](/en/helm_reference#scripting) and activate it by name:
-
-```yaml
-scripting:
-  enabled: true
-  active:
-    - Redact Sensitive Data
-```
-
-With scripting enabled, the template can also be started from the dashboard's scripting examples.
-
-Use the Helm settings above when sensitive values must not be stored. The script is useful on top of them to hide additional fields from viewers, since it can be customized and its key list can be extended.
