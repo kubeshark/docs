@@ -102,6 +102,25 @@ tap:
         memory: 50Mi
 ```
 
+#### Sniffer Memory Limit
+
+The sniffer derives its Go memory limit from its container memory limit: it sets the Go runtime's soft limit to **80% of `tap.resources.sniffer.limits.memory`**, so 4Gi with the default 5Gi. As the heap approaches that value, garbage collection runs more often, trading CPU for memory. The limit is soft: the runtime can exceed it when the live heap needs more. The remaining 20% is for memory outside the Go heap: the capture database's cache and write buffers, which can reach about 512Mi, and packet capture buffers.
+
+- Keep `tap.resources.sniffer.limits.memory` at `3Gi` or more. At `2.5Gi`, 80% of the limit plus the capture database's 512Mi already equals the limit, leaving nothing for packet capture buffers.
+- When the memory limit is omitted (`limits.memory: 0`) or the node uses cgroup v1, no Go memory limit is set. The heap can then grow to twice its live size between collections, and nothing ties it to the memory available on the node.
+- A sniffer running at its Go memory limit spends more CPU on garbage collection. Sustained high CPU together with memory near 80% of the limit means the limit is too small for the traffic.
+
+The sniffer logs the outcome at startup:
+
+| Log line | Level | Meaning |
+|----------|-------|---------|
+| `Set Go memory limit containerLimit=... goMemoryLimit=...` | Info | The limit was applied; shown with `logLevel: info` |
+| `No container memory limit found, the Go memory limit stays unset` | Warning | No cgroup v2 memory limit could be read, for example on a cgroup v1 node |
+
+With `limits.memory: 0` on a cgroup v2 node, nothing is logged.
+
+[Delayed indexing](/en/v2/l7_api_dissection#delayed-indexing) jobs apply the same rule to `tap.delayedDissection.memory`.
+
 ### Tracer
 
 Handles eBPF-based tracing (TLS decryption, process correlation):
@@ -128,7 +147,7 @@ tap:
 **Sizing considerations:**
 
 - CPU usage scales with traffic volume and indexing complexity
-- Memory scales with connection tracking and payload buffering
+- Memory scales with connection tracking and payload buffering (see [Worker Memory](/en/v2/performance#worker-memory))
 - Use [Capture Filters](/en/pod_targeting) to reduce load
 
 ---
@@ -245,7 +264,7 @@ If containers exceed memory limits, they are OOMKilled. If storage exceeds limit
 
 **To prevent this:**
 
-1. Increase resource limits
+1. Increase resource limits (see [Sniffer Memory Limit](#sniffer-memory-limit))
 2. Use [Capture Filters](/en/pod_targeting) to target fewer workloads
 3. Reduce `trafficSampleRate`
 4. Disable real-time indexing and use [Delayed Indexing](/en/v2/l7_api_dissection#delayed-indexing) instead
