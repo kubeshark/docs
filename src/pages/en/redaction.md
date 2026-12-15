@@ -125,7 +125,7 @@ Redaction applies to dissected records. Packet data is written as captured:
 - **Connection and flow PCAPs.** The PCAPs shown in the [L4 to L7 & PCAP Viewer](/en/v2/l4_to_l7) and their downloads contain the original packets.
 - **Raw capture.** [Raw capture](/en/v2/raw_capture) files, including TLS-decrypted traffic, and the PCAP files inside snapshots and their downloads.
 
-Also not redacted in this version:
+Also not redacted:
 
 - binary bodies, as listed above
 - XML element names (XML bodies are scanned only by the card number and JWT detectors)
@@ -202,6 +202,6 @@ The rule set counts 19 keys because `api_key` and `apikey` are the same key afte
 
 ## Display-Time Redaction with Scripts
 
-Before redaction moved into the Worker, Kubeshark offered a redaction script among the [script templates](/en/automation_scripting). The script hides values in the traffic sent from the Workers to the dashboard, and only while it runs. It does not change what the Workers store, so the original values remain in the capture database, in snapshots and in MCP results.
+Kubeshark also offers a redaction script among the [script templates](/en/automation_scripting). The script hides values in the traffic sent from the Workers to the dashboard, and only while it runs. It does not change what the Workers store, so the original values remain in the capture database, in snapshots and in MCP results.
 
 Use the Helm settings above when sensitive values must not be stored. The script remains useful to hide additional fields from viewers, since it can be customized and its key list can be extended.
