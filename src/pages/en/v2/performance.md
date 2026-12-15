@@ -24,6 +24,18 @@ The latest published-release reference test used 200 synthetic workers and one c
 
 Use [Workload Resources](/en/workload_resources#recommended-sizing-by-cluster-size) for starting requests, [Hub Streaming Benchmarks](/en/performance_benchmark) for the measured tiers and their limitations, and the [historical controlled CPU-request comparison](/en/hub_sizing_experiments#controlled-xl-cpu-request-comparison) for the request-sizing evidence. The [methodology page](/en/benchmark_methodology) explains the private perfshark harness and what readers can verify from the public data. Validate real traffic and concurrent clients before treating these numbers as deployment capacity.
 
+## Worker Memory
+
+Worker cost grows with the number of connections as well as with the bytes captured. Every new connection gets its own TCP stream state, and with the default dissectors its own connection record and PCAP in the capture database. Clients that open a new connection for every request multiply that per-connection work.
+
+The sniffer sets a soft Go memory limit at 80% of its container memory limit, so its memory limit must stay set. See [Sniffer Memory Limit](/en/workload_resources#sniffer-memory-limit) for how the limit is derived and how small it can be.
+
+If Workers run close to their memory limit:
+
+- Look for workloads with high connection churn and exclude them with [Capture Filters](/en/pod_targeting) if their traffic is not needed.
+- Watch `kubeshark_live_tcp_streams` and the process memory metrics on the Worker [metrics port](/en/metrics) together; memory that rises with the number of live streams points to connection count rather than traffic volume.
+- Raise `tap.resources.sniffer.limits.memory` if the traffic is needed.
+
 ## Raw Capture vs Real-Time Indexing
 
 ![Resource Comparison](/resource_comparison.png)
@@ -35,7 +47,7 @@ Most of the heavy lifting in V2.00 involves writing data to disk, which is far l
 
 ## Delayed Indexing
 
-To minimize production impact, V2.00 introduces [delayed traffic indexing](/en/v2/raw_capture#delayed-api-dissection). Indexing is executed on non-production compute resources with low, configurable resource consumption.
+To minimize production impact, V2.00 introduces [delayed traffic indexing](/en/v2/l7_api_dissection#delayed-indexing). Indexing is executed on non-production compute resources with low, configurable resource consumption.
 
 This enables:
 - Continuous lightweight capture on production nodes
