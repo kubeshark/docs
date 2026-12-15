@@ -168,7 +168,7 @@ The capture database holds raw capture on the node. These metrics explain its si
 
 | Name                              | Type    | Description                                   |
 |-----------------------------------|---------|-----------------------------------------------|
-| kubeshark_redaction_entries_total | Counter | Entries processed by [sensitive data redaction](/en/redaction), labelled by `outcome`: `clean` (kept unchanged), `redacted` (kept with values replaced) or `dropped` (not stored because redaction failed) |
+| kubeshark_redaction_entries_total | Counter | Entries processed by sensitive data redaction, labelled by `outcome` (see [Monitoring redaction](/en/redaction#monitoring)) |
 
 ### Streaming metrics
 

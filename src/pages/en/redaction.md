@@ -8,7 +8,7 @@ layout: ../../layouts/MainLayout.astro
 
 Redaction runs inside the Worker, right after a message is dissected and before it is written anywhere. Everything downstream receives the redacted record: the capture database, the stream to the Hub, the dashboard, [MCP](/en/mcp) clients, scripts and hooks, and exports. The original values never leave the node in dissected form.
 
-Snapshot dissection has its own switch, so traffic dissected later from a [snapshot](/en/v2/traffic_snapshots) can be redacted the same way.
+Traffic dissected later from a [snapshot](/en/v2/traffic_snapshots) is processed by a dissection job that the Hub starts. Snapshot redaction has its own switch, and with it on, that job redacts its entries the same way before writing them.
 
 ## Enabling Redaction
 
@@ -28,7 +28,7 @@ tap:
 |---------|---------|-------------|
 | `tap.redaction.realtime.enabled` | `false` | Redact entries produced by [real-time indexing](/en/v2/l7_api_dissection) before the Worker stores or streams them |
 | `tap.redaction.snapshot.enabled` | `false` | Redact entries produced by [delayed indexing](/en/v2/l7_api_dissection#delayed-indexing) of a snapshot |
-| `tap.redaction.maxScanSize` | `2Mi` | Bytes examined per entry. A body that does not fit in the remaining budget is replaced as a whole with `[REDACTED]` |
+| `tap.redaction.maxScanSize` | `2Mi` | Bytes examined per entry. A text, JSON or form body that does not fit in the remaining budget is replaced as a whole with `[REDACTED]` |
 
 The two switches are independent:
 
@@ -39,7 +39,7 @@ The two switches are independent:
 | off | on | Live traffic is not redacted; snapshot dissection results are |
 | on | on | Both are redacted |
 
-Redaction is configured through Helm only. There is no dashboard toggle and no runtime API, so the setting is recorded in the release history and cannot be switched off by a dashboard user. Changing it is a `helm upgrade`, which restarts the Workers. Entries captured before redaction was enabled stay as they were stored.
+Redaction is configured through Helm only. There is no dashboard toggle and no runtime API, so the setting is recorded in the release history and cannot be switched off by a dashboard user. Changing it is a `helm upgrade`: a change to the real-time settings restarts the Workers, and a change to the snapshot settings restarts the Hub, which passes them to every snapshot dissection job it starts. Entries captured before redaction was enabled stay as they were stored.
 
 When either switch is on, the install notes printed by Helm state which parts are redacted and warn about packet data, which is not (see [What Is Not Redacted](#what-is-not-redacted)).
 
@@ -64,7 +64,9 @@ Keys are matched in:
 - Form fields, both `application/x-www-form-urlencoded` and `multipart/form-data`
 - JSON object keys at any depth, including keys written with escape sequences
 
-**Every cookie value is redacted**, whatever the cookie's name. Cookie names, paths and domains are kept.
+**Every cookie value is redacted**, whatever the cookie's name. The raw `Cookie` and `Set-Cookie` headers are on the key list and are replaced whole. In the parsed cookie list, cookie names are kept, and paths and domains are scanned like URLs and other text.
+
+The password in a URL's user information (`https://user:password@host/`) is always replaced with `[REDACTED]`.
 
 ### Card Numbers and JWTs
 
@@ -88,15 +90,17 @@ On every protocol, the error message attached to an entry that failed to parse i
 
 ### Bodies and the Scan Budget
 
-Headers, URLs and cookies are always scanned. Bodies are scanned only while they fit in the per-entry budget, `tap.redaction.maxScanSize` (`2Mi` by default). A body that does not fit is replaced entirely with `[REDACTED]`, and the rest of the entry is kept.
+Headers, URLs and cookies are always scanned.
+
+Bodies are scanned only while they fit in the per-entry budget, `tap.redaction.maxScanSize` (`2Mi` by default), and multipart form parts count against it like bodies. A text, JSON or form body that does not fit is replaced entirely with `[REDACTED]`, and the rest of the entry is kept.
 
 Some bodies are replaced entirely because they cannot be scanned safely:
 
-- request bodies with any `Content-Encoding`
+- request bodies with a `Content-Encoding` other than `identity`
 - response bodies compressed with anything other than gzip or deflate, such as `br` or `zstd` (gzip and deflate responses are decompressed during dissection and scanned)
 - JSON bodies that are malformed or truncated
 
-Binary bodies are stored unchanged: images, audio, video, fonts, `application/octet-stream`, gRPC and protobuf messages, archives and PDF documents.
+Binary bodies are stored unchanged, whatever their size: images, audio, video, fonts, `application/octet-stream`, gRPC and protobuf messages, archives and PDF documents, and bodies without a text content type whose content is not plain text.
 
 ### Failure Handling
 
@@ -110,7 +114,7 @@ Redacted entries look the same in the dashboard, in MCP results and in snapshot 
 - JSON bodies remain valid JSON, with `"[REDACTED]"` as the string value
 - card numbers keep their last four digits: `**** **** **** 1111`
 
-[Display filters](/en/v2/kfl2) see the redacted record. Filtering by a secret value no longer matches, and the sentinel can be filtered on directly:
+[Display filters](/en/v2/kfl2) see the redacted record. Filtering by a secret value does not match, and the sentinel can be filtered on directly:
 
 ```
 http && request.headers.exists(k, request.headers[k] == "[REDACTED]")
@@ -128,6 +132,7 @@ Redaction applies to dissected records. Packet data is written as captured:
 Also not redacted:
 
 - binary bodies, as listed above
+- WebSocket binary frames
 - XML element names (XML bodies are scanned only by the card number and JWT detectors)
 - payloads of other protocols beyond the credential fields listed above, for example Kafka records, AMQP message bodies, Redis values, SQL statements and MongoDB documents
 - traffic captured before redaction was enabled
@@ -198,10 +203,11 @@ The rule set counts 19 keys because `api_key` and `apikey` are the same key afte
 | A PCAP download shows original values | PCAPs contain packets, which are not redacted. See the [Hardened Profile](#hardened-profile) |
 | Older entries or snapshots show original values | Entries captured before redaction was enabled are not rewritten |
 | A filter on a secret value matches nothing | Expected: the stored value is `[REDACTED]` |
-| Snapshot dissection fails right after enabling `snapshot` redaction | The dissection job runs the Worker image. A Worker image pinned to a release that predates redaction (`tap.docker.overrideTag.worker` or `tap.docker.overrideImage.worker`) does not accept the redaction flags. Use a matching Worker image or turn the switch off |
+| Scripts or hooks see `[REDACTED]` | Expected: scripts and hooks receive the redacted entry |
+| Snapshot dissection fails right after enabling `snapshot` redaction | The dissection job runs the Worker image. A Worker image that does not support redaction, pinned with `tap.docker.overrideTag.worker` or `tap.docker.overrideImage.worker`, rejects the redaction flags. Use a matching Worker image or turn the switch off |
 
 ## Display-Time Redaction with Scripts
 
-Kubeshark also offers a redaction script among the [script templates](/en/automation_scripting). The script hides values in the traffic sent from the Workers to the dashboard, and only while it runs. It does not change what the Workers store, so the original values remain in the capture database, in snapshots and in MCP results.
+Kubeshark also offers a redaction script, the `Redact Sensitive Data` [agent template](/en/agents_run#activating-agents-using-agent-templates). The script hides values in the traffic sent from the Workers to the dashboard, and only while it runs. It does not change what the Workers store, so the original values remain in the capture database, in snapshots and in MCP results.
 
 Use the Helm settings above when sensitive values must not be stored. The script remains useful to hide additional fields from viewers, since it can be customized and its key list can be extended.
